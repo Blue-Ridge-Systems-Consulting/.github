@@ -57,3 +57,7 @@ Set `.github/project-sync/activation.json` to `{"scheduled_writes_enabled": fals
 ## Final outcome
 
 The central registry, sync engine, tests, gated workflow, operating guide, and dated inventory are implemented. Live dry-runs covered both repository-owner scopes. A live organization-repository pilot created one Project item and its replay updated the same item; a personal-repository pilot updated an existing item. Both pilots assigned `owensreo` and set the configured terminal Status and merge date. The subsequent activation PR makes scheduled-write state a reviewed, versioned `activation.json` change rather than an out-of-band repository variable.
+
+## Protected routes
+
+Run a separate protected registry through the existing sync engine and workflow. The Actions setting holds route data and uses the existing Project Sync credential. Keep both registry contents and engine output inside ephemeral runner files and log only the count or a generic failure. Test dry runs and error handling before activation. Verify the first approved write by reading the private Project directly. Roll back the protected workflow step to stop the new scans while retaining existing public-registry coverage.
