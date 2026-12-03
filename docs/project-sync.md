@@ -28,6 +28,8 @@ The central workflow polls recently merged pull requests from repositories liste
 
 The registry is `.github/project-sync/routes.json`. It stores stable owner, project number, titles, repository mappings, routing signals, and field/option names. Live numeric/node IDs are discovered on every run.
 
+Repository routes that must stay private use a separate version 1 registry stored as the `BLUE_RIDGE_PROJECT_SYNC_PRIVATE_ROUTES` Actions secret. Each registry owns its configured repository and Project scope. The same workflow reconciles the protected registry in scheduled runs and manual batch runs with the same lookback and write gate. The protected run prints a count or a generic error. Use an authenticated workstation for diagnostics and exact-PR catch-up, since workflow dispatch inputs and detailed logs can expose private identifiers.
+
 ### November 2026 repository onboarding
 
 Five recently created repositories were missing from scheduled discovery. The routing update adds each to an existing Project.
