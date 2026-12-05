@@ -77,6 +77,13 @@ GitHub Actions, systemd, rootless Podman, monitoring, analytics, operational das
 
 [Blue Ridge Nexus](https://nexus.blueridgesystems.us) is the operational and platform-engineering ecosystem developed by Blue Ridge Systems Consulting. It brings together the patterns, tooling, and practical experience behind secure remote operations, infrastructure automation, systems visibility, and local-first AI integration.
 
+<a href="https://groq.com/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://console.groq.com/powered-by-groq-dark.svg">
+    <img width="128" alt="Powered by Groq" src="https://console.groq.com/powered-by-groq-light.svg">
+  </picture>
+</a>
+
 For hosted AI model APIs, see [Novita AI](https://novita.ai/?ref=ngrloth&utm_source=affiliate) (affiliate link).
 
 Nexus is built around a simple principle: operational systems should be understandable by the people who maintain them.
