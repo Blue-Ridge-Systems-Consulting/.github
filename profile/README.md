@@ -9,8 +9,8 @@
 ### Practical infrastructure. Secure connectivity. Automation that earns its keep.
 
 [![Website](https://img.shields.io/badge/Visit-Website-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white)](https://blueridgesystems.us)
-[![Schedule an Intro Call](https://img.shields.io/badge/Schedule-Intro%20Call-0891B2?style=for-the-badge&logo=googlecalendar&logoColor=white)](https://meet.blueridgesystems.us)
-[![Blue Ridge Nexus](https://img.shields.io/badge/Explore-Blue%20Ridge%20Nexus-7C3AED?style=for-the-badge&logo=github&logoColor=white)](https://nexus.blueridgesystems.us)
+[![Schedule an Intro Call](https://img.shields.io/badge/Schedule-Intro%20Call-0891B2?style=for-the-badge&logo=googlecalendar&logoColor=white)](https://blueridgesystems.us/meet/)
+[![Blue Ridge Nexus](https://img.shields.io/badge/Explore-Blue%20Ridge%20Nexus-7C3AED?style=for-the-badge&logo=github&logoColor=white)](https://blueridgesystems.us/nexus/)
 
 *Infrastructure engineering and IT consulting for the Upstate of South Carolina.*
 
@@ -75,7 +75,7 @@ GitHub Actions, systemd, rootless Podman, monitoring, analytics, operational das
 
 ## Blue Ridge Nexus
 
-[Blue Ridge Nexus](https://nexus.blueridgesystems.us) is the operational and platform-engineering ecosystem developed by Blue Ridge Systems Consulting. It brings together the patterns, tooling, and practical experience behind secure remote operations, infrastructure automation, systems visibility, and local-first AI integration.
+[Blue Ridge Nexus](https://blueridgesystems.us/nexus/) is the operational and platform-engineering ecosystem developed by Blue Ridge Systems Consulting. It brings together the patterns, tooling, and practical experience behind secure remote operations, infrastructure automation, systems visibility, and local-first AI integration.
 
 <a href="https://groq.com/">
   <picture>
@@ -160,6 +160,6 @@ Blue Ridge Systems Consulting is an independent engineering organization serving
 
 ### Blue Ridge Systems Consulting
 
-Upstate South Carolina  ·  [Website](https://blueridgesystems.us)  ·  [Schedule an Intro Call](https://meet.blueridgesystems.us)  ·  [Blue Ridge Nexus](https://nexus.blueridgesystems.us)
+Upstate South Carolina  ·  [Website](https://blueridgesystems.us)  ·  [Schedule an Intro Call](https://blueridgesystems.us/meet/)  ·  [Blue Ridge Nexus](https://blueridgesystems.us/nexus/)
 
 </div>
