@@ -97,10 +97,14 @@ jobs:
 
       - name: Process requested pull request
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && inputs.pr != 0 }}
+        env:
+          TARGET_REPOSITORY: ${{ inputs.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+          APPLY_WRITES: ${{ inputs.write }}
         shell: bash
         run: |
-          args=(--repository "${{ inputs.repository }}" --pr "${{ inputs.pr }}")
-          if [[ "${{ inputs.write }}" == "true" ]]; then
+          args=(--repository "$TARGET_REPOSITORY" --pr "$PR_NUMBER")
+          if [[ "$APPLY_WRITES" == "true" ]]; then
             args+=(--write)
           fi
           python3 .github/project-sync/project_sync.py "${args[@]}"
@@ -146,9 +150,12 @@ jobs:
           if [[ "$APPLY_WRITES" == "true" ]]; then
             args+=(--write)
           fi
-          if ! python3 .github/project-sync/project_sync.py "${args[@]}" > "$route_work/report" 2>&1 ||
-            grep -q '^Warning: Skipped unavailable repository ' "$route_work/report"; then
-            echo "::error::Protected Project Sync failed. Reproduce the dry run from an authenticated workstation."
+          if ! python3 .github/project-sync/project_sync.py "${args[@]}" > "$route_work/report" 2>&1; then
+            echo "::error::Protected Project Sync command failed. Reproduce the dry run from an authenticated workstation."
+            exit 1
+          fi
+          if grep -q '^Warning: Skipped unavailable repository ' "$route_work/report"; then
+            echo "::error::A configured repository is unavailable to Protected Project Sync. Review the protected registry and repository access."
             exit 1
           fi
           processed=$(grep -c '^Result: ' "$route_work/report" || true)
