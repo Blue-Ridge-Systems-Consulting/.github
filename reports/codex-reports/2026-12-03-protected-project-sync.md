@@ -15,3 +15,11 @@ Protected reconciliation began failing after a configured repository was deleted
 The [48-hour Actions dry run](https://github.com/Blue-Ridge-Systems-Consulting/.github/actions/runs/49499820173) passed authentication and both reconciliation steps on main. It found zero eligible protected PRs. The dry run made no Project writes, so scheduled write behavior remains unverified. GitHub provides no readback of the prior protected configuration, and exact rollback was unavailable.
 
 The workflow patch passes manual single-PR input through environment variables and distinguishes an unavailable protected repository from a failed sync command. It keeps route details out of public logs and retains the activation gate. All 13 unit tests, Bash syntax checks, and eight workflow shell cases passed locally.
+
+## December 15, 2026 reliability follow-up
+
+A 26-hour 28-minute gap between scheduled starts exceeded the prior 24-hour lookback. Public and protected scheduled reconciliation now share a 48-hour setting. In workstation dry runs with the candidate code, the public scan returned 9 results in 114 seconds with 182 GitHub CLI calls at 24 hours, and 11 results in 113 seconds with 184 calls at 48 hours. The documented protected route returned no eligible PRs in either window and took two calls per run. These measurements exclude writes and represent a single comparison.
+
+Manual dispatch now rejects a missing repository or PR number before authentication. Both checkout steps use a full-SHA pin for v7.0.1 and its Node.js 24 runtime. Discovery stops after reaching the cutoff or exhausting the result list. Ten full pages without reaching the cutoff cause a visible error before that registry writes.
+
+All 20 local tests passed, including dispatch pairing, protected log redaction and cleanup, page-two discovery, the time cutoff, and the page limit. The change is submitted for review through the default branch protections. Scheduled write behavior is pending deployment and verification.

@@ -66,14 +66,18 @@ Writes are fail-closed behind both controls:
 
 Manual dispatch defaults to dry-run. Keep the activation file absent or set its value to `false` while reviewing dry-run routing. Then select one merged PR, dispatch with `write=true`, verify the assignment/status/date, and dispatch the same PR again to prove `update-existing` instead of duplicate creation. Enabling or disabling scheduled writes is a normal reviewed PR change.
 
-The schedule runs at minutes 17 and 47 and searches the prior 24 hours. The job has a 30-minute bound and caches Project item and field reads within each batch. Item writes invalidate only the destination item cache; consistency retries refresh the inventory. Title-only matching is limited to draft cards, so distinct PRs with identical titles keep separate records. The wider reconciliation window is intentional: GitHub may delay scheduled workflow starts, and idempotent lookup makes repeated scans safe. An unavailable configured repository is recorded as a warning and does not abort the rest of the batch.
+The schedule runs at minutes 17 and 47 and searches the prior 48 hours in both registries. GitHub may delay scheduled runs, and idempotent lookup makes repeated scans safe. For a manual batch, leave both the repository and PR number blank. For a single PR, supply both.
+
+The job has a 30-minute limit and caches Project item and field reads within each batch. Item writes invalidate only the destination item cache; consistency retries refresh the inventory. Title-only matching is limited to draft cards, so distinct PRs with identical titles keep separate records.
+
+Discovery reads closed PRs in descending update order and stops at the end of the results or the lookback cutoff. If ten full pages of 100 results per repository still leave the window unscanned, the batch fails with a discovery-limit error. An unavailable public repository produces a warning. An unavailable protected repository fails reconciliation with a redacted error.
 
 ## Local validation
 
 With an authenticated `gh` CLI:
 
 ```bash
-python3 -m unittest .github/project-sync/test_project_sync.py
+python3 -m unittest discover -s .github/project-sync -p 'test_*.py'
 python3 .github/project-sync/project_sync.py --repository OWNER/REPOSITORY --pr NUMBER
 python3 .github/project-sync/project_sync.py --recent-hours 48
 ```

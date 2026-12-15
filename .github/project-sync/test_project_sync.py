@@ -2,7 +2,7 @@
 import importlib.util
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import subprocess
 from pathlib import Path
 
@@ -150,9 +150,9 @@ class FetchTests(unittest.TestCase):
                 self.paths.append(path)
                 if path.count("/") == 2:
                     return {"archived": False}
-                if path == "repos/Blue-Ridge-Systems-Consulting/.github/pulls?state=closed&sort=updated&direction=desc&per_page=100":
+                if path == "repos/Blue-Ridge-Systems-Consulting/.github/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=1":
                     raise SYNC.ApiError("GitHub API GET ... failed: HTTP 404")
-                if path == "repos/owensreo/cloudflare-zero-trust-policy/pulls?state=closed&sort=updated&direction=desc&per_page=100":
+                if path == "repos/owensreo/cloudflare-zero-trust-policy/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=1":
                     return [
                         {
                             "number": 9,
@@ -170,6 +170,48 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertTrue(any("repos/Blue-Ridge-Systems-Consulting/.github/pulls?" in path for path in client.paths))
         self.assertTrue(any("repos/owensreo/cloudflare-zero-trust-policy/pulls?" in path for path in client.paths))
+
+    def test_fetch_finds_recent_merge_on_second_page(self):
+        since = SYNC.dt.datetime(2026, 10, 18, 4, tzinfo=SYNC.dt.timezone.utc)
+        repository = "example/project"
+        first_page = [{"updated_at": "2026-10-18T06:00:00Z"}] * SYNC.PR_PAGE_SIZE
+        merged = {
+            "number": 9,
+            "merged_at": "2026-10-18T04:30:00Z",
+            "updated_at": "2026-10-18T04:30:00Z",
+            "html_url": "https://github.com/example/project/pull/9",
+        }
+        client = Mock()
+        client.api.side_effect = [{"archived": False}, first_page, [merged]]
+
+        pulls, warnings = SYNC.fetch_recent_prs(
+            client, {"projects": [{"repositories": [repository]}]}, since
+        )
+
+        self.assertEqual([pull["number"] for pull in pulls], [9])
+        self.assertEqual(warnings, [])
+        self.assertTrue(client.api.call_args.args[0].endswith("&page=2"))
+        self.assertEqual(client.api.call_count, 3)
+
+    def test_full_page_older_than_cutoff_stops_pagination(self):
+        client = Mock()
+        client.api.return_value = [{"updated_at": "2026-10-18T03:59:59Z"}] * SYNC.PR_PAGE_SIZE
+        since = SYNC.dt.datetime(2026, 10, 18, 4, tzinfo=SYNC.dt.timezone.utc)
+
+        SYNC.recent_closed_prs(client, "example/project", since)
+
+        client.api.assert_called_once()
+
+    def test_pagination_bound_fails_instead_of_silently_truncating(self):
+        client = Mock()
+        client.api.return_value = [{"updated_at": "2026-10-18T04:00:00Z"}] * SYNC.PR_PAGE_SIZE
+        since = SYNC.dt.datetime(2026, 10, 18, 4, tzinfo=SYNC.dt.timezone.utc)
+
+        with patch.object(SYNC, "MAX_PR_PAGES", 2):
+            with self.assertRaisesRegex(SYNC.ApiError, "page limit reached"):
+                SYNC.recent_closed_prs(client, "example/project", since)
+
+        self.assertEqual(client.api.call_count, 2)
 
 
 if __name__ == "__main__":

@@ -41,10 +41,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate Project Sync
         run: |
           python3 -m unittest discover -s .github/project-sync -p 'test_*.py'
+          bash -n .github/project-sync/validate-dispatch.sh
+          bash -n .github/project-sync/reconcile-protected.sh
           python3 -m py_compile .github/project-sync/project_sync.py .github/project-sync/test_project_sync.py
           python3 -m json.tool .github/project-sync/routes.json >/dev/null
           python3 -c 'import json; assert json.load(open(".github/project-sync/activation.json")) == {"scheduled_writes_enabled": True}'
@@ -54,8 +56,9 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ secrets.BLUE_RIDGE_PROJECT_SYNC_TOKEN }}
+      SCHEDULE_LOOKBACK_HOURS: "48"
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Read tracked activation flag
         id: activation
@@ -71,6 +74,13 @@ jobs:
       - name: Skip disabled scheduled sync
         if: ${{ github.event_name == 'schedule' && steps.activation.outputs.scheduled_writes_enabled != 'true' }}
         run: echo "Scheduled Project Sync remains disabled by the tracked activation flag."
+
+      - name: Validate manual dispatch inputs
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          TARGET_REPOSITORY: ${{ inputs.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+        run: bash .github/project-sync/validate-dispatch.sh
 
       - name: Validate authentication
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && steps.activation.outputs.scheduled_writes_enabled == 'true') }}
@@ -93,7 +103,7 @@ jobs:
 
       - name: Sync recent merged pull requests
         if: ${{ github.event_name == 'schedule' && steps.activation.outputs.scheduled_writes_enabled == 'true' }}
-        run: python3 .github/project-sync/project_sync.py --recent-hours 24 --write --allow-routing-review
+        run: python3 .github/project-sync/project_sync.py --recent-hours "$SCHEDULE_LOOKBACK_HOURS" --write --allow-routing-review
 
       - name: Process requested pull request
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && inputs.pr != 0 }}
@@ -128,35 +138,6 @@ jobs:
         if: ${{ (github.event_name == 'schedule' && steps.activation.outputs.scheduled_writes_enabled == 'true') || (github.event_name == 'workflow_dispatch' && inputs.repository == '' && inputs.pr == 0) }}
         env:
           PRIVATE_ROUTES: ${{ secrets.BLUE_RIDGE_PROJECT_SYNC_PRIVATE_ROUTES }}
-          RECENT_HOURS: ${{ github.event_name == 'schedule' && '24' || inputs.recent_hours }}
+          RECENT_HOURS: ${{ github.event_name == 'schedule' && env.SCHEDULE_LOOKBACK_HOURS || inputs.recent_hours }}
           APPLY_WRITES: ${{ github.event_name == 'schedule' || inputs.write }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "$PRIVATE_ROUTES" ]]; then
-            echo "No protected repository routes configured."
-            exit 0
-          fi
-          if ! [[ "$RECENT_HOURS" =~ ^[1-9][0-9]{0,2}$ ]] || (( RECENT_HOURS > 168 )); then
-            echo "::error::Protected Project Sync expects a lookback from 1 to 168 hours."
-            exit 1
-          fi
-          umask 077
-          route_work=$(mktemp -d)
-          trap 'rm -r -- "$route_work"' EXIT
-          printf '%s\n' "$PRIVATE_ROUTES" > "$route_work/routes.json"
-          unset PRIVATE_ROUTES
-          args=(--registry "$route_work/routes.json" --recent-hours "$RECENT_HOURS")
-          if [[ "$APPLY_WRITES" == "true" ]]; then
-            args+=(--write)
-          fi
-          if ! python3 .github/project-sync/project_sync.py "${args[@]}" > "$route_work/report" 2>&1; then
-            echo "::error::Protected Project Sync command failed. Reproduce the dry run from an authenticated workstation."
-            exit 1
-          fi
-          if grep -q '^Warning: Skipped unavailable repository ' "$route_work/report"; then
-            echo "::error::A configured repository is unavailable to Protected Project Sync. Review the protected registry and repository access."
-            exit 1
-          fi
-          processed=$(grep -c '^Result: ' "$route_work/report" || true)
-          echo "Protected Project Sync processed $processed merged pull request route(s)."
+        run: bash .github/project-sync/reconcile-protected.sh

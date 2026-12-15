@@ -17,6 +17,8 @@ from typing import Any, Iterable
 
 
 API_VERSION = "2026-03-10"
+PR_PAGE_SIZE = 100
+MAX_PR_PAGES = 10
 PROJECT_MARKER = re.compile(
     r"(?im)^Project-Sync-Project:\s*([A-Za-z0-9_.-]+)#(\d+)\s*$"
 )
@@ -294,6 +296,21 @@ def configured_repositories(registry: dict[str, Any]) -> list[str]:
     )
 
 
+def recent_closed_prs(client: GitHub, repository: str, since: dt.datetime) -> list[dict[str, Any]]:
+    # Newest updates come first. Older updates cannot hide an in-window merge.
+    path = f"repos/{repository}/pulls?state=closed&sort=updated&direction=desc&per_page={PR_PAGE_SIZE}"
+    pulls = []
+    for page in range(1, MAX_PR_PAGES + 1):
+        batch = client.api(f"{path}&page={page}")
+        pulls.extend(batch)
+        if len(batch) < PR_PAGE_SIZE:
+            return pulls
+        last_updated = batch[-1].get("updated_at")
+        if last_updated and dt.datetime.fromisoformat(last_updated.replace("Z", "+00:00")) < since:
+            return pulls
+    raise ApiError(f"PR discovery page limit reached for {repository} before the lookback cutoff")
+
+
 def fetch_recent_prs(
     client: GitHub, registry: dict[str, Any], since: dt.datetime
 ) -> tuple[list[dict[str, Any]], list[str]]:
@@ -305,9 +322,7 @@ def fetch_recent_prs(
             if metadata.get("archived"):
                 warnings.append(f"Skipped archived repository {repository}; preserving read-only lifecycle")
                 continue
-            pull_requests = client.api(
-                f"repos/{repository}/pulls?state=closed&sort=updated&direction=desc&per_page=100"
-            )
+            pull_requests = recent_closed_prs(client, repository, since)
         except ApiError as error:
             if "HTTP 404" not in str(error):
                 raise
