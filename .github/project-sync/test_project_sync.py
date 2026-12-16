@@ -51,6 +51,30 @@ def pr(repo="Blue-Ridge-Systems-Consulting/.github", body="", labels=None):
     }
 
 
+class ReadRetryTests(unittest.TestCase):
+    failure = subprocess.CompletedProcess([], 1, '[0]', 'gh: Server Error (HTTP 500)')
+
+    @patch.object(SYNC.time, 'sleep')
+    @patch.object(SYNC.subprocess, 'run')
+    def test_retry_discards_partial_pages(self, run, sleep):
+        run.side_effect = [self.failure, self.failure, subprocess.CompletedProcess([], 0, '[1][2]', '')]
+        self.assertEqual(SYNC.GitHub().api('repos/a/b/pulls/26/files', paginate=True), [1, 2])
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [1, 2])
+
+    @patch.object(SYNC.time, 'sleep')
+    def test_exhaustion_and_nonretryable_requests(self, sleep):
+        for kwargs, result, attempts in [
+            ({}, self.failure, 3),
+            ({'method': 'PATCH'}, self.failure, 1),
+            ({'body': {}}, self.failure, 1),
+            ({}, subprocess.CompletedProcess([], 1, '', 'gh: Forbidden (HTTP 403)'), 1),
+        ]:
+            with self.subTest(kwargs=kwargs), patch.object(SYNC.subprocess, 'run', return_value=result) as run:
+                with self.assertRaises(SYNC.ApiError):
+                    SYNC.GitHub().api('example', **kwargs)
+                self.assertEqual(run.call_count, attempts)
+
+
 class ProjectCacheTests(unittest.TestCase):
     def test_project_reads_reused_until_destination_mutates(self):
         client = SYNC.GitHub()

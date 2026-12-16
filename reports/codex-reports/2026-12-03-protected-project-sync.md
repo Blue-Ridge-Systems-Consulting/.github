@@ -23,3 +23,9 @@ A 26-hour 28-minute gap between scheduled starts exceeded the prior 24-hour look
 Manual dispatch now rejects a missing repository or PR number before authentication. Both checkout steps use a full-SHA pin for v7.0.1 and its Node.js 24 runtime. Discovery stops after reaching the cutoff or exhausting the result list. Ten full pages without reaching the cutoff cause a visible error before that registry writes.
 
 All 20 local tests passed, including dispatch pairing, protected log redaction and cleanup, page-two discovery, the time cutoff, and the page limit. The change is submitted for review through the default branch protections. Scheduled write behavior is pending deployment and verification.
+
+## Retry transient Project Sync reads without replaying writes · December 16, 2026
+
+Scheduled run 49825354284 failed on an HTTP 500 while reading a PR diff. A subsequent read returned all six files. Retry bodyless GETs on HTTP 500, 502, 503 or 504 twice with one and two second delays. Preserve errors after exhaustion. All 22 unit tests and shell syntax checks passed, including partial pagination, permission denial and write exclusion.
+
+Revert through a reviewed commit if validation regresses. No fleet rollout is included.
