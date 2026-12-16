@@ -68,14 +68,22 @@ class GitHub:
         if body is not None:
             command.extend(["--input", "-"])
         command.append(path)
-        completed = subprocess.run(
-            command,
-            input=json.dumps(body) if body is not None else None,
-            text=True,
-            capture_output=True,
-            env=self.env,
-            check=False,
-        )
+        for attempt in range(3):
+            completed = subprocess.run(
+                command,
+                input=json.dumps(body) if body is not None else None,
+                text=True,
+                capture_output=True,
+                env=self.env,
+                check=False,
+            )
+            if not completed.returncode:
+                break
+            # A body makes gh api default to POST even without --method.
+            if (method != "GET" or body is not None or attempt == 2
+                    or not re.search(r"\(HTTP (?:500|502|503|504)\)", completed.stderr)):
+                break
+            time.sleep(2 ** attempt)
         if completed.returncode:
             raise ApiError(f"GitHub API {method} {path} failed: {completed.stderr.strip()}")
         if not completed.stdout.strip():
