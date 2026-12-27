@@ -61,3 +61,9 @@ The central registry, sync engine, tests, gated workflow, operating guide, and d
 ## Protected routes
 
 Run a separate protected registry through the existing sync engine and workflow. The Actions setting holds route data and uses the existing Project Sync credential. Keep both registry contents and engine output inside ephemeral runner files and log only the count or a generic failure. Test dry runs and error handling before activation. Verify the first approved write by reading the private Project directly. Roll back the protected workflow step to stop the new scans while retaining existing public-registry coverage.
+
+## Adding private repositories to existing Projects
+
+GitHub does not return the existing secret's contents. To preserve those routes, accept an optional protected mapping from repository names to existing Project keys. Resolve the destinations from the tracked registry and extend the protected registry in memory before discovery. Reject conflicts before writing. Keep the current token, activation gate, lookback, logging and single reconciliation step.
+
+Validate the mapping, existing route preservation, duplicate handling and error redaction with synthetic inputs. After review, verify a scheduled run and the destination item with authorized Project access. Reverting the optional input and its loader restores the original workflow without removing any Project items.

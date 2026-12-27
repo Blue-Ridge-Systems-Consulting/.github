@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -z "$PRIVATE_ROUTES" ]]; then
+if [[ -z "$PRIVATE_ROUTES" && -z "${PRIVATE_ADDITIONS:-}" ]]; then
   echo "No protected repository routes configured."
   exit 0
 fi
@@ -12,9 +12,17 @@ fi
 umask 077
 route_work=$(mktemp -d)
 trap 'rm -r -- "$route_work"' EXIT
-printf '%s\n' "$PRIVATE_ROUTES" > "$route_work/routes.json"
-unset PRIVATE_ROUTES
-args=(--registry "$route_work/routes.json" --recent-hours "$RECENT_HOURS")
+args=()
+if [[ -n "$PRIVATE_ROUTES" ]]; then
+  printf '%s\n' "$PRIVATE_ROUTES" > "$route_work/routes.json"
+  args+=(--registry "$route_work/routes.json")
+fi
+if [[ -n "${PRIVATE_ADDITIONS:-}" ]]; then
+  printf '%s\n' "$PRIVATE_ADDITIONS" > "$route_work/additions.json"
+  args+=(--protected-additions "$route_work/additions.json")
+fi
+unset PRIVATE_ROUTES PRIVATE_ADDITIONS
+args+=(--recent-hours "$RECENT_HOURS")
 if [[ "$APPLY_WRITES" == "true" ]]; then
   args+=(--write)
 fi
