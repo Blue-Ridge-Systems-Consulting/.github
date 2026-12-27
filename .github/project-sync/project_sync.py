@@ -129,6 +129,40 @@ def normalize(value: str | None) -> str:
     return " ".join((value or "").casefold().split())
 
 
+def add_protected_routes(registry: dict[str, Any], public: dict[str, Any],
+                         additions: dict[str, str]) -> None:
+    """Extend protected discovery without copying public repositories into it."""
+    if not isinstance(additions, dict) or not additions:
+        raise ValueError("expected a non-empty protected route mapping")
+    destinations = {p["key"]: p for p in public["projects"]}
+    projects = {project_identity(p): p for p in registry["projects"]}
+    for repository, key in additions.items():
+        if (not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
+                or repository.split("/")[0] not in public["repository_owners"]
+                or repository.split("/")[0] not in registry["repository_owners"]
+                or not isinstance(key, str) or key not in destinations):
+            raise ValueError("invalid protected route")
+        if repository in configured_repositories(public) or repository in public.get("explicit_overrides", {}):
+            raise ValueError("repository already has a public route")
+        destination = destinations[key]
+        identity = project_identity(destination)
+        existing_override = registry.get("explicit_overrides", {}).get(repository)
+        if existing_override and existing_override != f"{identity[0]}#{identity[1]}":
+            raise ValueError("conflicting protected override")
+        matches = [p for p in registry["projects"] if repository in p.get("repositories", [])]
+        if matches:
+            if len(matches) != 1 or project_identity(matches[0]) != identity:
+                raise ValueError("conflicting protected route")
+            continue
+        if identity not in projects:
+            if any(p["key"] == key for p in registry["projects"]):
+                raise ValueError("conflicting protected Project key")
+            projects[identity] = dict(destination, repositories=[], labels=[], keywords=[], paths=[])
+            registry["projects"].append(projects[identity])
+        projects[identity].setdefault("repositories", []).append(repository)
+    registry["protected_additions"] = additions
+
+
 def explicit_override(pr: dict[str, Any], registry: dict[str, Any]) -> tuple[str, int] | None:
     repo = pr["repository_url"].removeprefix("https://api.github.com/repos/")
     configured = registry.get("explicit_overrides", {}).get(repo)
@@ -452,6 +486,10 @@ def process_pr(client: GitHub, registry: dict[str, Any], pr: dict[str, Any], dry
         linked_issue_projects=linked_memberships,
         changed_paths=paths,
     )
+    if repository in registry.get("protected_additions", {}):
+        expected = next(p for p in registry["projects"] if repository in p.get("repositories", []))
+        if not route.project or project_identity(route.project) != project_identity(expected):
+            raise ApiError("protected route conflicts with existing Project membership or override")
     if not route.project:
         if (
             route.signal == "routing-review"
@@ -591,7 +629,8 @@ def print_report(result: dict[str, Any]) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--registry", type=Path, default=Path(__file__).with_name("routes.json"))
+    parser.add_argument("--registry", type=Path)
+    parser.add_argument("--protected-additions", type=Path)
     parser.add_argument("--repository", help="exact OWNER/REPOSITORY")
     parser.add_argument("--pr", type=int, help="pull request number")
     parser.add_argument("--recent-hours", type=int, default=48)
@@ -608,7 +647,13 @@ def main() -> int:
     args = parse_args()
     if bool(args.repository) != bool(args.pr):
         raise SystemExit("--repository and --pr must be supplied together")
-    registry = load_registry(args.registry)
+    default_registry = Path(__file__).with_name("routes.json")
+    if args.protected_additions:
+        public = load_registry(default_registry)
+        registry = load_registry(args.registry) if args.registry else dict(public, projects=[])
+        add_protected_routes(registry, public, json.loads(args.protected_additions.read_text(encoding="utf-8")))
+    else:
+        registry = load_registry(args.registry or default_registry)
     client = GitHub()
     if args.repository:
         prs = [fetch_pr(client, args.repository, args.pr)]

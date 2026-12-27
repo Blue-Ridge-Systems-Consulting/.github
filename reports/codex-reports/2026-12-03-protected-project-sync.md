@@ -29,3 +29,11 @@ All 20 local tests passed, including dispatch pairing, protected log redaction a
 Scheduled run 49825354284 failed on an HTTP 500 while reading a PR diff. A subsequent read returned all six files. Retry bodyless GETs on HTTP 500, 502, 503 or 504 twice with one and two second delays. Preserve errors after exhaustion. All 22 unit tests and shell syntax checks passed, including partial pagination, permission denial and write exclusion.
 
 Revert through a reviewed commit if validation regresses. No fleet rollout is included.
+
+## Executive summary for protected repository onboarding · December 27, 2026
+
+The proposed change lets Project Sync add a private repository to an existing Project without replacing its protected registry. Nexus Operations #24 already covers Raspberry Pi 5 and fleet maintenance. An exact repository match routed the merged provisioning PR to that destination in a read-only test.
+
+The existing workflow reads the additional mapping only during protected reconciliation. It checks the original routes and overrides before discovery, and refuses a conflicting Project membership before writing the affected PR. It retains the existing token, write gate and 48-hour window.
+
+All 29 local tests passed, including redaction, idempotency and conflict handling. Bash syntax, ShellCheck and YAML checks passed. Live Project membership is unverified because the workstation token lacks Project read access. The workflow requires review and merge before scheduled adoption. Reverting the change restores the previous routing behavior.

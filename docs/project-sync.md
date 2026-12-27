@@ -30,6 +30,10 @@ The registry is `.github/project-sync/routes.json`. It stores stable owner, proj
 
 Repository routes that must stay private use a separate version 1 registry stored as the `BLUE_RIDGE_PROJECT_SYNC_PRIVATE_ROUTES` Actions secret. Each registry owns its configured repository and Project scope. The same workflow reconciles the protected registry in scheduled runs and manual batch runs with the same lookback and write gate. The protected run prints a count or a generic error. Use an authenticated workstation for diagnostics and exact-PR catch-up, since workflow dispatch inputs and detailed logs can expose private identifiers.
 
+To add a private repository to an existing Project without replacing the protected registry, use the optional `BLUE_RIDGE_PROJECT_SYNC_ADDITIONS` Actions secret. Its JSON object maps exact repository names to Project keys from the tracked registry. For example, a synthetic entry is `{"owensreo/private-example":"nexus-operations"}`. Keep the actual mapping outside Git. The protected step extends its registry in memory and scans each repository once. It rejects conflicting routes, overrides and discovered memberships. A new destination gets only the specified repositories and no fallback signals.
+
+Review the protected result after the first scheduled run. Verify the destination item directly using a Project-authorized account. If a PR falls outside the 48-hour window, use the protected batch procedure below. Revert the loader and workflow input together to disable the additions while retaining prior routes.
+
 ### November 2026 repository onboarding
 
 Five recently created repositories were missing from scheduled discovery. The routing update adds each to an existing Project.

@@ -138,6 +138,7 @@ jobs:
         if: ${{ (github.event_name == 'schedule' && steps.activation.outputs.scheduled_writes_enabled == 'true') || (github.event_name == 'workflow_dispatch' && inputs.repository == '' && inputs.pr == 0) }}
         env:
           PRIVATE_ROUTES: ${{ secrets.BLUE_RIDGE_PROJECT_SYNC_PRIVATE_ROUTES }}
+          PRIVATE_ADDITIONS: ${{ secrets.BLUE_RIDGE_PROJECT_SYNC_ADDITIONS }}
           RECENT_HOURS: ${{ github.event_name == 'schedule' && env.SCHEDULE_LOOKBACK_HOURS || inputs.recent_hours }}
           APPLY_WRITES: ${{ github.event_name == 'schedule' || inputs.write }}
         run: bash .github/project-sync/reconcile-protected.sh

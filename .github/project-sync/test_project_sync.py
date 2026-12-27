@@ -51,6 +51,62 @@ def pr(repo="Blue-Ridge-Systems-Consulting/.github", body="", labels=None):
     }
 
 
+class ProtectedRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.public = SYNC.load_registry(MODULE_PATH.with_name("routes.json"))
+        self.protected = dict(self.public, projects=[])
+        self.repo = "Blue-Ridge-Systems-Consulting/private-example"
+        self.additions = {self.repo: "nexus-operations"}
+
+    def test_existing_project_and_private_routes_are_preserved(self):
+        previous = dict(self.public["projects"][0], repositories=["owensreo/private-fixture"])
+        self.protected["projects"].append(previous)
+        for _ in range(2):
+            SYNC.add_protected_routes(self.protected, self.public, self.additions)
+        self.assertEqual(SYNC.configured_repositories(self.protected),
+                         [self.repo, "owensreo/private-fixture"])
+        self.assertNotIn(self.repo, SYNC.configured_repositories(self.public))
+        route = SYNC.route_pr(pr(self.repo, labels=[{"name": "arm64"}]), self.protected)
+        self.assertEqual(route.signal, "repository")
+        self.assertEqual(SYNC.project_identity(route.project), ("owensreo", 24))
+
+    def test_duplicate_and_conflicting_destinations(self):
+        SYNC.add_protected_routes(self.protected, self.public, self.additions)
+        self.assertEqual(len(self.protected["projects"]), 1)
+        with self.assertRaises(ValueError):
+            SYNC.add_protected_routes(self.protected, self.public, {self.repo: "nexus-arm"})
+        self.assertEqual(SYNC.configured_repositories(self.protected), [self.repo])
+
+    def test_invalid_and_public_routes_fail_closed(self):
+        for additions in ({}, [], {"outside/fixture": "nexus-operations"},
+                          {self.repo: "unknown"}, {self.repo: None},
+                          {"Blue-Ridge-Systems-Consulting/.github": "nexus-operations"}):
+            with self.subTest(additions=additions), self.assertRaises(ValueError):
+                SYNC.add_protected_routes(self.protected, self.public, additions)
+
+    def test_other_repositories_do_not_inherit_public_routing_signals(self):
+        SYNC.add_protected_routes(self.protected, self.public, self.additions)
+        result = SYNC.route_pr(pr("owensreo/other"), self.protected, changed_paths=["scripts/setup.sh"])
+        self.assertIsNone(result.project)
+
+    def test_conflicting_override_is_rejected(self):
+        self.protected["explicit_overrides"] = {self.repo: "owensreo#23"}
+        with self.assertRaises(ValueError):
+            SYNC.add_protected_routes(self.protected, self.public, self.additions)
+
+    def test_conflicting_membership_prevents_writes(self):
+        self.protected["projects"].append(dict(self.public["projects"][0], repositories=[]))
+        SYNC.add_protected_routes(self.protected, self.public, self.additions)
+        item = dict(pr(self.repo), number=1, merged_at="2026-12-27T04:58:56Z")
+        client = Mock()
+        with patch.object(SYNC, "fetch_linked_issues", return_value=[]), \
+                patch.object(SYNC, "inventory_project_memberships", return_value=({}, [("owensreo", 2)], [])), \
+                patch.object(SYNC, "fetch_changed_paths", return_value=[]):
+            with self.assertRaises(SYNC.ApiError):
+                SYNC.process_pr(client, self.protected, item, dry_run=False)
+        client.api.assert_not_called()
+
+
 class ReadRetryTests(unittest.TestCase):
     failure = subprocess.CompletedProcess([], 1, '[0]', 'gh: Server Error (HTTP 500)')
 

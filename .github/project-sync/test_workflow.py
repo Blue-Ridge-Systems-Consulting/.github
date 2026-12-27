@@ -32,18 +32,28 @@ class DispatchTests(unittest.TestCase):
 
 
 class ProtectedTests(unittest.TestCase):
-    def run_protected(self, mode, *, routes='{"example":true}', hours="48", writes="false"):
+    def run_protected(self, mode, *, routes='{"example":true}', additions="", hours="48", writes="false"):
         with tempfile.TemporaryDirectory() as scratch:
             engine = Path(scratch) / "python3"
             engine.write_text(
                 """#!/usr/bin/env bash
 set -euo pipefail
-[[ ! -v PRIVATE_ROUTES && "$2" == --registry && "$4" == --recent-hours ]]
-[[ $(< "$3") == '{"example":true}' && "$5" == "$RECENT_HOURS" ]]
+[[ ! -v PRIVATE_ROUTES && ! -v PRIVATE_ADDITIONS ]]
+shift
+if [[ "$1" == --registry ]]; then
+  [[ $(< "$2") == '{"example":true}' ]]
+  shift 2
+fi
+if [[ "$1" == --protected-additions ]]; then
+  [[ $(< "$2") == '{"PRIVATE_FIXTURE":"operations"}' ]]
+  shift 2
+fi
+[[ "$1" == --recent-hours && "$2" == "$RECENT_HOURS" ]]
+shift 2
 if [[ "$APPLY_WRITES" == true ]]; then
-  [[ "$#" == 6 && "$6" == --write ]]
+  [[ "$#" == 1 && "$1" == --write ]]
 else
-  [[ "$#" == 5 ]]
+  [[ "$#" == 0 ]]
 fi
 case "$MODE" in
   unavailable) echo "Warning: Skipped unavailable repository PRIVATE_FIXTURE" ;;
@@ -61,6 +71,7 @@ esac
                     "TMPDIR": scratch,
                     "MODE": mode,
                     "PRIVATE_ROUTES": routes,
+                    "PRIVATE_ADDITIONS": additions,
                     "RECENT_HOURS": hours,
                     "APPLY_WRITES": writes,
                 },
@@ -79,6 +90,13 @@ esac
                 code, output = self.run_protected("success", writes=writes)
                 self.assertEqual(code, 0, output)
                 self.assertIn("processed 1 merged pull request", output)
+
+    def test_additions_use_one_redacted_run_with_or_without_base(self):
+        for routes in ('{"example":true}', ""):
+            code, output = self.run_protected("success", routes=routes,
+                                              additions='{"PRIVATE_FIXTURE":"operations"}')
+            self.assertEqual(code, 0, output)
+            self.assertIn("processed 1 merged pull request", output)
 
     def test_failures_are_distinguished_without_printing_details(self):
         for mode, message in [
